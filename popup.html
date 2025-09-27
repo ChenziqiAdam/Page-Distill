@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Summarizer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="header">
+    <h3>AI Page Summarizer</h3>
+  </div>
+  
+  <div class="main-container">
+    <div class="options-container">
+      <div class="select-container">
+        <label for="summary-length">Length:</label>
+        <select id="summary-length">
+          <option value="short">Short</option>
+          <option value="medium" selected>Medium</option>
+          <option value="long">Long</option>
+        </select>
+      </div>
+      
+      <div class="select-container">
+        <label for="summary-format">Format:</label>
+        <select id="summary-format">
+          <option value="paragraph">Paragraph</option>
+          <option value="key-points" selected>Bullet Points</option>
+        </select>
+      </div>
+    </div>
+    
+    <button id="summarize-btn">Summarize this Page</button>
+    
+    <div class="summary-container">
+      <div id="loading" class="hidden">
+        <div class="spinner"></div>
+        <p>Generating summary...</p>
+      </div>
+      <div id="summary-result">Click the button to generate a summary.</div>
+    </div>
+
+    <div class="actions-container hidden" id="actions">
+      <button id="copy-btn" title="Copy to clipboard" class="action-btn">Copy</button>
+      <button id="export-btn" title="Save as text file" class="action-btn">Save</button>
+    </div>
+  </div>
+
+  <div id="notification" class="notification hidden"></div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
