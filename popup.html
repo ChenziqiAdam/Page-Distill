@@ -2,50 +2,129 @@
 <html>
 <head>
   <title>AI Summarizer</title>
+  <meta charset="UTF-8">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="header">
-    <h3>AI Page Summarizer</h3>
+    <div class="logo-container">
+      <div class="logo">AI</div>
+      <h3>AI Summarizer</h3>
+    </div>
+    <div class="status-indicator" id="status-indicator" title="AI Status">
+      <div class="status-dot"></div>
+    </div>
   </div>
   
   <div class="main-container">
-    <div class="options-container">
-      <div class="select-container">
-        <label for="summary-length">Length:</label>
-        <select id="summary-length">
-          <option value="short">Short</option>
-          <option value="medium" selected>Medium</option>
-          <option value="long">Long</option>
-        </select>
+    <div class="mode-section">
+      <div class="section-header">
+        <span class="section-icon">⚙</span>
+        <span class="section-title">Mode</span>
       </div>
-      
-      <div class="select-container">
-        <label for="summary-format">Format:</label>
-        <select id="summary-format">
-          <option value="paragraph">Paragraph</option>
-          <option value="key-points" selected>Bullet Points</option>
-        </select>
+      <div class="mode-cards">
+        <div class="mode-card" data-mode="extract">
+          <div class="mode-icon">📄</div>
+          <div class="mode-info">
+            <div class="mode-name">Extract Summary</div>
+            <div class="mode-desc">Get page summary in popup</div>
+          </div>
+        </div>
+        <div class="mode-card" data-mode="replace">
+          <div class="mode-icon">✂</div>
+          <div class="mode-info">
+            <div class="mode-name">Replace Content</div>
+            <div class="mode-desc">Shorten text on the page</div>
+          </div>
+        </div>
       </div>
-    </div>
-    
-    <button id="summarize-btn">Summarize this Page</button>
-    
-    <div class="summary-container">
-      <div id="loading" class="hidden">
-        <div class="spinner"></div>
-        <p>Generating summary...</p>
-      </div>
-      <div id="summary-result">Click the button to generate a summary.</div>
+      <select id="operation-mode" class="hidden">
+        <option value="extract">Extract Summary</option>
+        <option value="replace">Replace Page Content</option>
+      </select>
     </div>
 
-    <div class="actions-container hidden" id="actions">
-      <button id="copy-btn" title="Copy to clipboard" class="action-btn">Copy</button>
-      <button id="export-btn" title="Save as text file" class="action-btn">Save</button>
+    <div class="options-section">
+      <div class="section-header">
+        <span class="section-icon">🎛</span>
+        <span class="section-title">Settings</span>
+      </div>
+      <div class="options-grid">
+        <div class="option-group">
+          <label for="summary-length">
+            <span class="option-icon">📏</span>
+            Length
+          </label>
+          <select id="summary-length">
+            <option value="short">Short</option>
+            <option value="medium" selected>Medium</option>
+            <option value="long">Long</option>
+          </select>
+        </div>
+        
+        <div class="option-group">
+          <label for="summary-format">
+            <span class="option-icon">📝</span>
+            Format
+          </label>
+          <select id="summary-format">
+            <option value="paragraph">Paragraph</option>
+            <option value="key-points" selected>Bullet Points</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    
+    <button id="summarize-btn" class="primary-btn">
+      <span class="btn-icon">✨</span>
+      <span class="btn-text">Summarize this Page</span>
+    </button>
+    
+    <div class="result-section">
+      <div id="loading" class="loading-state hidden">
+        <div class="loading-content">
+          <div class="spinner"></div>
+          <p class="loading-text">Generating summary...</p>
+          <div class="loading-tip">Using on-device AI for privacy</div>
+        </div>
+      </div>
+      
+      <div id="summary-result" class="summary-content">
+        <div class="welcome-message">
+          <div class="welcome-icon">👋</div>
+          <div class="welcome-text">
+            <h4>Ready to summarize!</h4>
+            <p>Choose your settings above and click the button to get started.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions-section hidden" id="actions">
+      <div class="actions-header">
+        <span class="actions-title">Actions</span>
+      </div>
+      <div class="actions-grid">
+        <button id="copy-btn" class="action-btn" title="Copy to clipboard">
+          <span class="action-icon">📋</span>
+          <span class="action-text">Copy</span>
+        </button>
+        <button id="export-btn" class="action-btn" title="Save as text file">
+          <span class="action-icon">💾</span>
+          <span class="action-text">Save</span>
+        </button>
+        <button id="restore-btn" class="action-btn restore-btn hidden" title="Restore original content">
+          <span class="action-icon">↺</span>
+          <span class="action-text">Restore</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <div id="notification" class="notification hidden"></div>
+  <div id="notification" class="notification hidden">
+    <span class="notification-icon"></span>
+    <span class="notification-text"></span>
+  </div>
   
   <script src="popup.js"></script>
 </body>
