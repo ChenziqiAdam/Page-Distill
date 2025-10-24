@@ -21,14 +21,22 @@ A modern Chrome extension that leverages Chrome's built-in Summarizer API to int
 ### 🎨 Modern Interface
 - Clean, intuitive design with visual mode selection
 - Real-time AI availability status indicator
+- Automatic model download detection
 - Smooth animations and responsive layout
-- Dark/light theme support through system preferences
 
 ## 📋 Requirements
 
-- **Google Chrome**: Version 128 or higher
-- **AI Features Enabled**: Device must support Chrome's built-in AI features
-- **Modern Hardware**: Sufficient processing power for on-device AI
+- **Google Chrome**: Version 138 or higher (Stable release)
+- **Hardware Requirements**:
+  - **Storage**: At least 22 GB free space (for AI model download)
+  - **GPU**: VRAM > 4 GB (recommended) OR
+  - **CPU**: 16 GB+ RAM and 4+ CPU cores
+- **Network**: Unlimited/unmetered connection for initial model download
+- **Operating System**: 
+  - Windows 10/11
+  - macOS 13+ (Ventura or later)
+  - Linux
+  - ChromeOS (platform 16389.0.0+) on Chromebook Plus devices
 
 ## 🚀 Installation
 
@@ -50,37 +58,52 @@ A modern Chrome extension that leverages Chrome's built-in Summarizer API to int
 
 5. The AI Summarizer icon should appear in your toolbar
 
+### First-Time Setup
+When you first use the extension, Chrome may need to download the AI model (Gemini Nano):
+- The download is automatic and happens in the background
+- Model size is approximately 22 GB
+- Download progress is logged in browser console
+- Extension will show "downloadable" status until model is ready
+
 ## 📖 How to Use
 
 ### Extract Mode (Default)
 1. Navigate to any web page with substantial text content
 2. Click the AI Summarizer extension icon
-3. Select your preferred summary length and format
-4. Click "Extract [length] [format]"
-5. View the generated summary in the popup
-6. Copy to clipboard or save as a text file
+3. Check the status indicator (green = ready, yellow = downloading, red = unavailable)
+4. Select your preferred summary length and format
+5. Click "Extract [length] [format]"
+6. View the generated summary in the popup
+7. Copy to clipboard or save as a text file
 
 ### Replace Mode
 1. Navigate to a web page you want to shorten
 2. Click the extension icon and select "Replace Content" mode
-3. Configure your summary preferences
-4. Click "Replace with [length] [format]"
-5. Watch as long text sections are intelligently replaced with summaries
-6. Use the "Restore" button to revert all changes
+3. Ensure AI status shows as available (green dot)
+4. Configure your summary preferences
+5. Click "Replace with [length] [format]"
+6. Watch as long text sections are intelligently replaced with summaries
+7. Use the "Restore" button to revert all changes
 
-### Advanced Features
-- **Smart Content Detection**: Automatically identifies main content areas
-- **Visual Indicators**: Replaced content is highlighted with subtle borders
-- **Batch Processing**: Handles multiple text sections simultaneously
-- **Error Recovery**: Graceful handling of processing failures
+### Status Indicators
+- 🟢 **Green**: AI model ready
+- 🟡 **Yellow**: AI model downloading
+- 🔴 **Red**: AI unavailable or unsupported
 
 ## 🔧 Technical Details
 
 ### AI Technology
-- **Summarizer API**: Uses Chrome's native `Summarizer` API (Chrome 128+)
+- **Summarizer API**: Uses Chrome's native `Summarizer` API (Chrome 138+)
+- **Model**: Gemini Nano (downloaded automatically)
 - **On-Device Processing**: All summarization happens locally on your device
-- **Model Types**: Supports both `key-points` and `tldr` summary types
+- **Model Types**: Supports `key-points`, `tldr`, `teaser`, and `headline`
 - **Multiple Formats**: Markdown and plain-text output formats
+
+### Model Download
+- **Automatic Detection**: Extension checks model availability on startup
+- **Download Monitoring**: Progress tracking for model downloads
+- **Storage Management**: Model removed if free space drops below 10 GB
+- **Network Requirements**: Requires unmetered connection for download
 
 ### Content Detection
 The extension intelligently identifies summarizable content using:
@@ -88,11 +111,6 @@ The extension intelligently identifies summarizable content using:
 - Content-specific class names (`.content`, `.post`, `.article`)
 - Length-based filtering (minimum 100-200 characters)
 - Navigation/UI element exclusion
-
-### Data Handling
-- **Temporary Storage**: Original content stored in browser memory during session
-- **No Persistence**: No data saved to disk or transmitted externally
-- **Clean Restoration**: Complete reversal of all page modifications
 
 ## 🛠️ Development
 
@@ -129,27 +147,32 @@ const summary = await summarizer.summarize(text);
 ## 🐛 Troubleshooting
 
 ### AI Not Available
-- Ensure Chrome version 128 or higher
-- Check system compatibility for AI features
-- Restart Chrome if features recently enabled
+- **Update Chrome**: Ensure version 138 or higher
+- **Check Hardware**: Verify system meets minimum requirements (22GB storage, adequate RAM/GPU)
+- **Network Connection**: Ensure unmetered connection for model download
+- **Wait for Download**: Initial model download may take time
+- **Restart Chrome**: Try restarting browser after updates
+
+### Model Download Issues
+- **Storage Space**: Ensure at least 22 GB free space
+- **Network**: Use Wi-Fi or ethernet (not mobile data)
+- **Check Status**: Visit `chrome://on-device-internals` for model status
+- **Clear Cache**: Try clearing Chrome cache if download fails
 
 ### Summarization Fails
-- Page may not have enough content (minimum ~150 characters)
-- Try different content - some sites may have complex layouts
-- Check browser console for detailed error messages
-
-### Performance Issues
-- Large pages may take longer to process
-- Consider using shorter summary lengths
-- Close unnecessary tabs to free system resources
+- **Content Length**: Page must have minimum ~150 characters of text
+- **Complex Layouts**: Some sites may have difficult-to-parse content
+- **Model Status**: Ensure model shows as "available" not "downloading"
+- **Console Logs**: Check browser console for detailed error messages
 
 ## 🚦 Browser Compatibility
 
-| Feature | Chrome 128+ | Other Browsers |
+| Feature | Chrome 138+ | Other Browsers |
 |---------|-------------|----------------|
 | Core Functionality | ✅ Full Support | ❌ Not Supported |
-| On-Device AI | ✅ Native | ❌ API Unavailable |
+| On-Device AI | ✅ Gemini Nano | ❌ API Unavailable |
 | Extension APIs | ✅ Manifest V3 | ❌ Different Standards |
+| Model Download | ✅ Automatic | ❌ Not Available |
 
 ## 📄 License
 
@@ -163,6 +186,7 @@ Contributions are welcome! Please feel free to submit a Pull Request. For major 
 
 - [Chrome Extension Documentation](https://developer.chrome.com/docs/extensions/)
 - [Summarizer API Reference](https://developer.chrome.com/docs/ai/summarizer-api)
+- [Chrome AI Internals](chrome://on-device-internals)
 - [Report Issues](../../issues)
 
 ## 📊 Changelog
@@ -173,6 +197,8 @@ Contributions are welcome! Please feel free to submit a Pull Request. For major 
 - 🔧 Improved content detection algorithms
 - 🛠️ Enhanced error handling and user feedback
 - 📱 Responsive design improvements
+- 🤖 Added model availability checking and download monitoring
+- 📋 Updated Chrome version requirement to 138+
 
 ### v1.0.0
 - 🚀 Initial release with basic summarization

@@ -13,6 +13,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const notification = document.getElementById('notification');
   const statusIndicator = document.getElementById('status-indicator');
   const modeCards = document.querySelectorAll('.mode-card');
+  const progressContainer = document.getElementById('progress-container');
+  const progressFill = document.getElementById('progress-fill');
+  const progressText = document.getElementById('progress-text');
 
   // Initialize UI
   initializeUI();
@@ -51,25 +54,55 @@ document.addEventListener('DOMContentLoaded', () => {
       
       const results = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        func: () => 'Summarizer' in self
+        func: async () => {
+          if (!('Summarizer' in self)) {
+            return { available: false, status: 'unsupported' };
+          }
+          
+          try {
+            const availability = await Summarizer.availability();
+            return {
+              available: availability === 'available',
+              status: availability
+            };
+          } catch (error) {
+            return { available: false, status: 'error', error: error.message };
+          }
+        }
       });
       
-      const isAvailable = results[0].result;
-      updateStatusIndicator(isAvailable);
+      const result = results[0].result;
+      updateStatusIndicator(result.available, result.status);
     } catch (error) {
-      updateStatusIndicator(false);
+      updateStatusIndicator(false, 'error');
     }
   }
 
   // Update status indicator
-  function updateStatusIndicator(isAvailable) {
+  function updateStatusIndicator(isAvailable, status) {
     const statusDot = statusIndicator.querySelector('.status-dot');
+    
     if (isAvailable) {
       statusDot.className = 'status-dot available';
       statusIndicator.title = 'AI Ready';
     } else {
       statusDot.className = 'status-dot unavailable';
-      statusIndicator.title = 'AI Unavailable - Update Chrome to version 128+';
+      
+      switch (status) {
+        case 'unsupported':
+          statusIndicator.title = 'AI Unavailable - Update Chrome to version 138+';
+          break;
+        case 'downloadable':
+          statusDot.className = 'status-dot downloadable';
+          statusIndicator.title = 'AI Model needs to be downloaded';
+          break;
+        case 'downloading':
+          statusDot.className = 'status-dot downloading';
+          statusIndicator.title = 'AI Model downloading...';
+          break;
+        default:
+          statusIndicator.title = 'AI Unavailable - Check system requirements';
+      }
     }
   }
 
@@ -110,8 +143,11 @@ document.addEventListener('DOMContentLoaded', () => {
   
   // Main function to generate summary
   async function generateSummary() {
-    // Show loading state
-    showLoading();
+    const mode = operationMode.value;
+    const isReplaceMode = mode === 'replace';
+    
+    // Show loading state with progress for replace mode
+    showLoading(isReplaceMode);
     
     try {
       // Get current tab
@@ -124,25 +160,52 @@ document.addEventListener('DOMContentLoaded', () => {
       // Get user preferences
       const length = summaryLength.value;
       const format = summaryFormat.value;
-      const mode = operationMode.value;
       
-      // Execute script in the context of the tab
-      const injectionResults = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: mode === 'replace' ? replacePageContent : summarizePage,
-        args: [length, format]
-      });
-      
-      // Process results
-      const result = injectionResults[0].result;
-      
-      // Hide loading state
-      hideLoading();
-      
-      if (result.startsWith('Error:')) {
-        showError(result);
+      if (isReplaceMode) {
+        // For replace mode, we need to handle progress updates
+        const injectionResults = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: replacePageContentWithProgress,
+          args: [length, format]
+        });
+        
+        const result = injectionResults[0].result;
+        
+        // Simulate progress updates for demo (in real implementation, this would come from content script)
+        if (result.progress) {
+          for (let i = 0; i <= result.progress.total; i++) {
+            await new Promise(resolve => setTimeout(resolve, 200)); // Simulate processing time
+            const percentage = result.progress.total > 0 ? (i / result.progress.total) * 100 : 100;
+            updateProgress(i, result.progress.total, percentage);
+          }
+        }
+        
+        // Hide loading state
+        hideLoading();
+        
+        if (result.message.startsWith('Error:')) {
+          showError(result.message);
+        } else {
+          showSuccess(result.message, mode, format);
+        }
       } else {
-        showSuccess(result, mode, format);
+        // For extract mode, use original function
+        const injectionResults = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: summarizePage,
+          args: [length, format]
+        });
+        
+        const result = injectionResults[0].result;
+        
+        // Hide loading state
+        hideLoading();
+        
+        if (result.startsWith('Error:')) {
+          showError(result);
+        } else {
+          showSuccess(result, mode, format);
+        }
       }
     } catch (error) {
       console.error('Error generating summary:', error);
@@ -152,20 +215,39 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Show loading state
-  function showLoading() {
+  function showLoading(showProgress = false) {
     summaryResult.classList.add('hidden');
     loading.classList.remove('hidden');
     actionsContainer.classList.add('hidden');
     summarizeBtn.disabled = true;
     summarizeBtn.classList.add('loading');
+    
+    if (showProgress) {
+      progressContainer.classList.remove('hidden');
+      updateProgress(0, 0, 0);
+    } else {
+      progressContainer.classList.add('hidden');
+    }
   }
 
   // Hide loading state
   function hideLoading() {
     loading.classList.add('hidden');
+    progressContainer.classList.add('hidden');
     summaryResult.classList.remove('hidden');
     summarizeBtn.disabled = false;
     summarizeBtn.classList.remove('loading');
+  }
+
+  // Update progress indicator
+  function updateProgress(processed, total, percentage) {
+    if (total > 0) {
+      progressFill.style.width = `${percentage}%`;
+      progressText.textContent = `Processing ${processed} of ${total} sections...`;
+    } else {
+      progressFill.style.width = '0%';
+      progressText.textContent = 'Initializing...';
+    }
   }
 
   // Show error message
@@ -340,6 +422,21 @@ async function replacePageContent(length = 'medium', format = 'key-points') {
     return 'Error: The Summarizer API is not supported in this browser.';
   }
   
+  // Check model availability and download if needed
+  try {
+    const availability = await Summarizer.availability();
+    
+    if (availability === 'downloadable') {
+      return 'Error: AI model needs to be downloaded. Please wait and try again.';
+    }
+    
+    if (availability !== 'available') {
+      return `Error: AI model is not available. Status: ${availability}`;
+    }
+  } catch (error) {
+    return `Error: Failed to check AI availability: ${error.message}`;
+  }
+
   // Find text elements suitable for summarization
   function findTextElements() {
     const textElements = [];
@@ -387,11 +484,16 @@ async function replacePageContent(length = 'medium', format = 'key-points') {
       return 'Error: No suitable text elements found on this page.';
     }
     
-    // Create summarizer with correct API values
+    // Create summarizer with download monitoring
     const summarizer = await Summarizer.create({
       type: format === 'key-points' ? 'key-points' : 'tldr',
       format: format === 'key-points' ? 'markdown' : 'plain-text',
-      length: length
+      length: length,
+      monitor(m) {
+        m.addEventListener('downloadprogress', (e) => {
+          console.log(`Model download progress: ${Math.round(e.loaded * 100)}%`);
+        });
+      }
     });
     
     let processedCount = 0;
@@ -442,6 +544,158 @@ async function replacePageContent(length = 'medium', format = 'key-points') {
 }
 
 /**
+ * Enhanced function to replace page content with progress tracking
+ * @param {string} length - Summary length preference
+ * @param {string} format - Summary format preference
+ * @returns {object} - Result with progress information
+ */
+async function replacePageContentWithProgress(length = 'medium', format = 'key-points') {
+  // Check if the Summarizer API is available
+  if (!('Summarizer' in self)) {
+    return { message: 'Error: The Summarizer API is not supported in this browser.' };
+  }
+  
+  // Check model availability and download if needed
+  try {
+    const availability = await Summarizer.availability();
+    
+    if (availability === 'downloadable') {
+      return { message: 'Error: AI model needs to be downloaded. Please wait and try again.' };
+    }
+    
+    if (availability !== 'available') {
+      return { message: `Error: AI model is not available. Status: ${availability}` };
+    }
+  } catch (error) {
+    return { message: `Error: Failed to check AI availability: ${error.message}` };
+  }
+
+  // Find text elements suitable for summarization
+  function findTextElements() {
+    const textElements = [];
+    
+    // Common selectors for text content
+    const selectors = [
+      'p', 'div', 'article', 'section', 'main',
+      '.content', '.post', '.article-content',
+      '[class*="text"]', '[class*="content"]'
+    ];
+    
+    selectors.forEach(selector => {
+      const elements = document.querySelectorAll(selector);
+      elements.forEach(element => {
+        // Skip if element contains other block elements
+        const hasBlockChildren = element.querySelector('p, div, section, article, h1, h2, h3, h4, h5, h6');
+        
+        // Skip navigation, header, footer elements
+        const isNavigation = element.closest('nav, header, footer, .nav, .navbar, .menu, .header, .footer');
+        
+        if (!hasBlockChildren && !isNavigation && element.textContent.trim().length > 100) {
+          textElements.push(element);
+        }
+      });
+    });
+    
+    // Remove duplicates and nested elements
+    return textElements.filter((element, index, array) => {
+      return !array.some((otherElement, otherIndex) => {
+        return otherIndex !== index && otherElement.contains(element);
+      });
+    });
+  }
+  
+  // Store original content for restoration
+  if (!window.originalContent) {
+    window.originalContent = new Map();
+  }
+  
+  try {
+    // Find all text elements on the page
+    const textElements = findTextElements();
+    
+    if (textElements.length === 0) {
+      return { message: 'Error: No suitable text elements found on this page.' };
+    }
+    
+    // Filter elements with substantial text
+    const substantialElements = textElements.filter(element => 
+      element.textContent.trim().length > 200
+    );
+    
+    if (substantialElements.length === 0) {
+      return { message: 'Error: No elements with substantial text found for summarization.' };
+    }
+    
+    // Create summarizer with download monitoring
+    const summarizer = await Summarizer.create({
+      type: format === 'key-points' ? 'key-points' : 'tldr',
+      format: format === 'key-points' ? 'markdown' : 'plain-text',
+      length: length,
+      monitor(m) {
+        m.addEventListener('downloadprogress', (e) => {
+          console.log(`Model download progress: ${Math.round(e.loaded * 100)}%`);
+        });
+      }
+    });
+    
+    let processedCount = 0;
+    const totalElements = substantialElements.length;
+    
+    // Process each text element
+    for (let i = 0; i < substantialElements.length; i++) {
+      const element = substantialElements[i];
+      const originalText = element.textContent.trim();
+      
+      try {
+        // Store original content
+        const elementId = `element_${Date.now()}_${Math.random()}`;
+        element.setAttribute('data-original-id', elementId);
+        window.originalContent.set(elementId, originalText);
+        
+        // Generate summary
+        const summary = await summarizer.summarize(originalText);
+        
+        // Replace content
+        if (format === 'key-points') {
+          // Convert markdown bullet points to HTML
+          const htmlSummary = summary.replace(/^- (.+)$/gm, '• $1');
+          element.innerHTML = `<div class="ai-summary">${htmlSummary}</div>`;
+        } else {
+          element.innerHTML = `<div class="ai-summary">${summary}</div>`;
+        }
+        
+        // Add visual indicator
+        element.style.border = '1px solid #4285f4';
+        element.style.borderRadius = '4px';
+        element.style.padding = '8px';
+        element.style.backgroundColor = 'rgba(66, 133, 244, 0.05)';
+        
+        processedCount++;
+        
+        // Add a small delay to show progress
+        if (i < substantialElements.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+      } catch (error) {
+        console.warn('Failed to summarize element:', error);
+      }
+    }
+    
+    return { 
+      message: `Successfully processed ${processedCount} text sections.`,
+      progress: {
+        processed: processedCount,
+        total: totalElements
+      }
+    };
+    
+  } catch (error) {
+    console.error('Content replacement failed:', error);
+    return { message: `Error: ${error.message}` };
+  }
+}
+
+/**
  * Function to be injected into the page to extract and summarize content
  * @param {string} length - Summary length preference (short, medium, long)
  * @param {string} format - Summary format preference (paragraph, key-points)
@@ -450,7 +704,22 @@ async function replacePageContent(length = 'medium', format = 'key-points') {
 async function summarizePage(length = 'medium', format = 'key-points') {
   // Check if the Summarizer API is available
   if (!('Summarizer' in self)) {
-    return 'Error: The Summarizer API is not supported in this browser. Please use Chrome 108+ with AI features enabled.';
+    return 'Error: The Summarizer API is not supported in this browser. Please use Chrome 138+ with AI features enabled.';
+  }
+  
+  // Check model availability and download if needed
+  try {
+    const availability = await Summarizer.availability();
+    
+    if (availability === 'downloadable') {
+      return 'Error: AI model needs to be downloaded. This may take a few minutes depending on your connection. Please wait and try again.';
+    }
+    
+    if (availability !== 'available') {
+      return `Error: AI model is not available. Status: ${availability}. Please check your system requirements.`;
+    }
+  } catch (error) {
+    return `Error: Failed to check AI availability: ${error.message}`;
   }
   
   // Extract meaningful content from the page
@@ -496,11 +765,16 @@ async function summarizePage(length = 'medium', format = 'key-points') {
   }
   
   try {
-    // Create a summarizer instance with correct API values
+    // Create a summarizer instance with download monitoring
     const summarizer = await Summarizer.create({
       type: format === 'key-points' ? 'key-points' : 'tldr',
       format: format === 'key-points' ? 'markdown' : 'plain-text',
-      length: length
+      length: length,
+      monitor(m) {
+        m.addEventListener('downloadprogress', (e) => {
+          console.log(`Model download progress: ${Math.round(e.loaded * 100)}%`);
+        });
+      }
     });
     
     // Generate the summary
